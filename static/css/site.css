@@ -1,0 +1,206 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #0c0c0c;
+  color: #f2f2f2;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Full-bleed edge-to-edge procedural monochrome glitch canvas */
+#glitch-stage {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  image-rendering: pixelated;
+}
+
+/* Subtle analog scanline overlay across 100% of the browser viewport */
+.grain-veil {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      rgba(0, 0, 0, 0.13) 1px,
+      rgba(0, 0, 0, 0.13) 3px
+    ),
+    radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0) 62%,
+      rgba(0, 0, 0, 0.18) 100%
+    );
+}
+
+/* Full-viewport flex stage centering the QR card(s) dead-center horizontally & vertically */
+.qr-field {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: clamp(24px, 5vw, 64px);
+  padding: clamp(24px, 6vw, 72px);
+}
+
+/* Clickable & scannable QR card (35x45 module grid: BOILER header + 4-module quiet zone + QR) */
+.qr-node {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(164px, 24vmin, 236px);
+  aspect-ratio: 35 / 45;
+  background: #ffffff;
+  padding: 0;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 18px 48px rgba(0, 0, 0, 0.82);
+  transition:
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 120ms ease;
+}
+
+/* Brutalist registration ticks on hover/focus */
+.qr-node::before,
+.qr-node::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.qr-node::before {
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  width: 14px;
+  height: 14px;
+  right: auto;
+  bottom: auto;
+}
+
+.qr-node::after {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.88);
+  width: 14px;
+  height: 14px;
+  left: auto;
+  top: auto;
+}
+
+.qr-node:hover,
+.qr-node:focus-visible {
+  transform: scale(1.03);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    6px 6px 0 0 rgba(255, 255, 255, 0.16),
+    -5px -5px 0 0 rgba(0, 0, 0, 0.85),
+    0 24px 60px rgba(0, 0, 0, 0.92);
+}
+
+.qr-node:hover::before,
+.qr-node:hover::after,
+.qr-node:focus-visible::before,
+.qr-node:focus-visible::after {
+  opacity: 1;
+}
+
+.qr-node:active {
+  transform: scale(0.985);
+}
+
+.qr-node svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr-node {
+    transition: none;
+  }
+}
+
+/* Clean print output: pure white sheet with sharp BOILER + QR card(s) */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  #glitch-stage,
+  .grain-veil {
+    display: none !important;
+  }
+
+  .qr-field {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    padding: 0;
+    gap: 24mm;
+  }
+
+  .qr-node {
+    width: 66mm;
+    aspect-ratio: 35 / 45;
+    box-shadow: none !important;
+    border: 0.4mm solid #000000;
+    break-inside: avoid;
+  }
+
+  .qr-node::before,
+  .qr-node::after {
+    display: none !important;
+  }
+}
