@@ -3,18 +3,285 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#000000">
-  <title>Boiler</title>
+  <meta name="theme-color" content="#faf9f5">
+  <title>Boiler — Bitterbrown</title>
+  <link rel="shortcut icon" type="image/x-icon" href="../favicon.ico">
   <style>
-    html, body {
+    :root {
+      --paper-bg: #faf9f5;
+      --ink: #15273a;
+      --ink-muted: rgba(21, 39, 58, 0.32);
+      --player-surface: rgba(250, 249, 245, 0.92);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #000000;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--paper-bg);
+      color: var(--ink);
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Full-viewport stage: preserves exact 4:3 image proportions without ever cropping */
+    .artwork-stage {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--paper-bg);
+    }
+
+    .artwork-stage img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      object-position: center;
+      user-select: none;
+      -webkit-user-drag: none;
+      /* Softly feather only the outermost ~5px blank paper margin into --paper-bg so no JPEG seam ever shows */
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, #000 0.65%, #000 99.35%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 0.75%, #000 99.25%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, #000 0.65%, #000 99.35%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 0.75%, #000 99.25%, transparent 100%);
+      mask-composite: intersect;
+    }
+
+    /* Compact minimal Play / Stop control bar anchored at the bottom center */
+    .player-bar {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      transform: translateX(-50%);
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--player-surface);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--ink);
+      box-shadow: 0 6px 20px rgba(21, 39, 58, 0.14);
+    }
+
+    .player-btn {
+      position: relative;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition:
+        background-color 110ms ease,
+        color 110ms ease,
+        transform 90ms ease,
+        opacity 110ms ease;
+    }
+
+    .player-btn:hover {
+      background: rgba(21, 39, 58, 0.1);
+    }
+
+    .player-btn:active {
+      transform: scale(0.95);
+    }
+
+    .player-btn:focus-visible {
+      outline: 1.5px solid var(--ink);
+      outline-offset: 1px;
+    }
+
+    .player-btn[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper-bg);
+    }
+
+    .player-btn svg {
+      width: 12px;
+      height: 12px;
+      display: block;
+      fill: currentColor;
+    }
+
+    .player-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--ink-muted);
+    }
+
+    /* Subtle 2px progress hairline along bottom edge of the player */
+    .player-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--ink);
+      pointer-events: none;
+      transition: width 150ms linear;
     }
   </style>
 </head>
-<body></body>
+<body>
+  <main class="artwork-stage">
+    <img src="/boiler/boiler-bg.jpeg" alt="Boiler" width="1024" height="768" decoding="async" />
+  </main>
+
+  <nav id="boiler-player" class="player-bar" aria-label="Audio player">
+    <button id="btn-play" type="button" class="player-btn" aria-label="Play" aria-pressed="false" title="Play">
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <polygon points="2.5,1.5 10.5,6 2.5,10.5" />
+      </svg>
+    </button>
+    <span class="player-divider" aria-hidden="true"></span>
+    <button id="btn-stop" type="button" class="player-btn" aria-label="Stop" aria-pressed="true" title="Stop">
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="7" height="7" />
+      </svg>
+    </button>
+    <div id="player-progress" class="player-progress" aria-hidden="true"></div>
+  </nav>
+
+  <audio id="boiler-audio" src="/boiler/boiler.mp3" preload="auto" autoplay playsinline></audio>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const audio = document.getElementById("boiler-audio");
+      const btnPlay = document.getElementById("btn-play");
+      const btnStop = document.getElementById("btn-stop");
+      const progressEl = document.getElementById("player-progress");
+
+      let manuallyStopped = false;
+      let unlockArmed = false;
+
+      function syncUI(isPlaying) {
+        btnPlay.setAttribute("aria-pressed", String(isPlaying));
+        btnStop.setAttribute("aria-pressed", String(!isPlaying));
+      }
+
+      function disarmGestureUnlock() {
+        if (!unlockArmed) return;
+        unlockArmed = false;
+        document.removeEventListener("pointerdown", onFirstGesture);
+        document.removeEventListener("keydown", onFirstGesture);
+      }
+
+      function onFirstGesture(e) {
+        if (manuallyStopped) {
+          disarmGestureUnlock();
+          return;
+        }
+        if (e && e.target && btnStop.contains(e.target)) {
+          return;
+        }
+        disarmGestureUnlock();
+        startPlayback();
+      }
+
+      function armGestureUnlock() {
+        if (unlockArmed || manuallyStopped) return;
+        unlockArmed = true;
+        document.addEventListener("pointerdown", onFirstGesture, { passive: true });
+        document.addEventListener("keydown", onFirstGesture);
+      }
+
+      function startPlayback() {
+        manuallyStopped = false;
+        disarmGestureUnlock();
+        const attempt = audio.play();
+        if (attempt && typeof attempt.then === "function") {
+          attempt
+            .then(function () {
+              syncUI(true);
+            })
+            .catch(function (err) {
+              syncUI(false);
+              // If blocked by browser autoplay policy (e.g. after scanning QR on mobile), start on first tap
+              if (err && err.name === "NotAllowedError") {
+                armGestureUnlock();
+              }
+            });
+        }
+      }
+
+      function stopPlayback() {
+        manuallyStopped = true;
+        disarmGestureUnlock();
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch (_) {}
+        progressEl.style.width = "0%";
+        syncUI(false);
+      }
+
+      btnPlay.addEventListener("click", function () {
+        startPlayback();
+      });
+
+      btnStop.addEventListener("click", function () {
+        stopPlayback();
+      });
+
+      audio.addEventListener("play", function () {
+        syncUI(true);
+      });
+
+      audio.addEventListener("pause", function () {
+        if (audio.ended || audio.currentTime === 0) {
+          syncUI(false);
+        }
+      });
+
+      audio.addEventListener("ended", function () {
+        progressEl.style.width = "0%";
+        syncUI(false);
+      });
+
+      audio.addEventListener("timeupdate", function () {
+        if (audio.duration && isFinite(audio.duration) && audio.duration > 0) {
+          const pct = Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100));
+          progressEl.style.width = pct.toFixed(2) + "%";
+        }
+      });
+
+      // Attempt automatic playback immediately when the page opens
+      startPlayback();
+    })();
+  </script>
+</body>
 </html>
